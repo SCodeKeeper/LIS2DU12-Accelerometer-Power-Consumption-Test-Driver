@@ -13,19 +13,6 @@
 #include <string.h>
 #include <math.h>
 
-// Temporary Format
-#define BYTE_TO_BINARY_PATTERN "%c%c%c%c%c%c%c%c"
-#define BYTE_TO_BINARY(byte)  \
-  ((byte) & 0x80 ? '1' : '0'), \
-  ((byte) & 0x40 ? '1' : '0'), \
-  ((byte) & 0x20 ? '1' : '0'), \
-  ((byte) & 0x10 ? '1' : '0'), \
-  ((byte) & 0x08 ? '1' : '0'), \
-  ((byte) & 0x04 ? '1' : '0'), \
-  ((byte) & 0x02 ? '1' : '0'), \
-  ((byte) & 0x01 ? '1' : '0') 
-
-
 /*======================================Function Prototypes======================================*/
 void lis2du12_write_transaction(char op, char addr, char din, char mosi2w[], size_t lo2w, spi_transaction_t t,
                             esp_err_t ret, spi_device_handle_t handle, unsigned int tick);
@@ -37,7 +24,9 @@ void lis2du12_Init_Seq(char mosi2w[], size_t lo2w, spi_transaction_t t, esp_err_
 
 void printCharToBinary(char hex);
 
-void lis2du12_REG_Reader(char mosi[], char miso[], size_t lo, size_t li, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle);
+void lis2du12_REG_Config(char mosi[], char miso[], size_t lo, size_t li, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle);
+
+void lis2du12_REG_Status(char mosi[], char miso[], size_t lo, size_t li, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle);
 
 float calculate_ratio(char range);
 
@@ -51,11 +40,9 @@ void lis2du12_output_display(float XYZ_g[], float coords[], float angles360[]);
 /*===============================================================================================*/
 
 /*========================Register Map========================*/
-// Used
+// Configuration
 #define LIS2DU12_REG_CTRL1              (0x10)
 #define LIS2DU12_REG_CTRL5              (0x14)
-
-// Others
 #define LIS2DU12_REG_WAKE_UP_THS        (0x1C)
 #define LIS2DU12_REG_IF_PU_CTRL	        (0x0C)
 #define LIS2DU12_REG_IF_CTRL            (0x0E)
@@ -173,31 +160,25 @@ void app_main(void)
     float coords[3] = {0};
     float angles360[3] = {0};
 
-    unsigned int tick = 500;            // tick:        In milliseconds
+    unsigned int tick = 1000;            // tick:        In milliseconds
     size_t period = 10;                 // period:      In seconds
     /*====================================================================================*/
 
     /*===============================LIS2DU12 Register Configuration===============================*/
     lis2du12_Init_Seq(sendBuf2w, lo2w, t, ret, handle);
-    lis2du12_REG_Reader(sendBuf, recvBuf, lo, li, t, ret, handle);
+    //lis2du12_REG_Config(sendBuf, recvBuf, lo, li, t, ret, handle);
 
-    /*
-    // Power Down
-    lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL5, 0x0, sendBuf2w, lo2w, t, ret, handle, tick);
-    // 4-wire SPI | Address Incrementing during R/W operation | Disable Wake-up event detection for all axis
-    lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL1, 0x8, sendBuf2w, lo2w, t, ret, handle, tick);*/
+    //lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL5, 0x0, sendBuf2w, lo2w, t, ret, handle, tick);
     /*=============================================================================================*/
 
     /*===========================Accelerometer Readings Loop===========================*/
     ratio = calculate_ratio(range);
-    printf("\nRATIO = %f\n", ratio);
 
     while (1)
     {
         lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_X_L, sendBuf, xyzBuf, lo, lxyz, t, ret, handle, tick);
         conversionToG(ratio, xyzBuf,XYZ_2c, XYZ_g);
         printf("Acceleration: \t%.2fg\t%.2fg\t%.2fg\n", XYZ_g[0], XYZ_g[1], XYZ_g[2]);
-        //vTaskDelay(pdMS_TO_TICKS(1000));
     }
     
     /*=================================================================================*/
@@ -277,8 +258,8 @@ void printCharToBinary(char hex){
     }
 }
 
-// LIS2DU12 Registery Reader
-void lis2du12_REG_Reader(char mosi[], char miso[], size_t lo, size_t li, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle){
+// LIS2DU12 Registery Readers
+void lis2du12_REG_Config(char mosi[], char miso[], size_t lo, size_t li, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle){
     unsigned int tick = 25;
 
     lis2du12_read_transaction(0x80, LIS2DU12_REG_IF_PU_CTRL, mosi, miso, lo, li, t, ret, handle, tick);
@@ -339,25 +320,83 @@ void lis2du12_REG_Reader(char mosi[], char miso[], size_t lo, size_t li, spi_tra
     printf("\n\tMD2_CFG (%Xh)\t\t", LIS2DU12_REG_MD2_CFG);printCharToBinary(miso[1]);printf("\n");
 }
 
+void lis2du12_REG_Status(char mosi[], char miso[], size_t lo, size_t li, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle){
+    unsigned int tick = 25;
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_WAKE_UP_SRC, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tWAKE_UP_SRC (%Xh)\t", LIS2DU12_REG_WAKE_UP_SRC);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_TAP_SRC, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tTAP_SRC (%Xh)\t\t", LIS2DU12_REG_TAP_SRC);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_SIXD_SRC, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tSIXD_SRC (%Xh)\t\t", LIS2DU12_REG_SIXD_SRC);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_ALL_INT_SRC, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tALL_INT_SRC (%Xh)\t", LIS2DU12_REG_ALL_INT_SRC);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_STATUS, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tSTATUS (%Xh)\t\t", LIS2DU12_REG_STATUS);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_FIFO_STATUS1, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tFIFO_STATUS1 (%Xh)\t", LIS2DU12_REG_FIFO_STATUS1);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_FIFO_STATUS2, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tFIFO_STATUS2 (%Xh)\t", LIS2DU12_REG_FIFO_STATUS2);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_X_L, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tOUT_X_L (%Xh)\t\t", LIS2DU12_REG_OUT_X_L);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_X_H, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tOUT_X_H (%Xh)\t\t", LIS2DU12_REG_OUT_X_H);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_Y_L, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tOUT_Y_L (%Xh)\t\t", LIS2DU12_REG_OUT_Y_L);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_Y_H, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tOUT_Y_H (%Xh)\t\t", LIS2DU12_REG_OUT_Y_H);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_Z_L, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tOUT_Z_L (%Xh)\t\t", LIS2DU12_REG_OUT_Z_L);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_Z_H, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tOUT_Z_H (%Xh)\t\t", LIS2DU12_REG_OUT_Z_H);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_T_L, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tOUT_T_L (%Xh)\t\t", LIS2DU12_REG_OUT_T_L);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_T_H, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tOUT_T_H (%Xh)\t\t", LIS2DU12_REG_OUT_T_H);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_TEMP_OUT_L, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tTEMP_OUT_L (%Xh)\t", LIS2DU12_REG_TEMP_OUT_L);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_TEMP_OUT_H, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tTEMP_OUT_H (%Xh)\t", LIS2DU12_REG_TEMP_OUT_H);printCharToBinary(miso[1]);printf("\n");
+
+    lis2du12_read_transaction(0x80, LIS2DU12_REG_WHO_AM_I, mosi, miso, lo, li, t, ret, handle, tick);
+    printf("\n\tWHO_AM_I (%Xh)\t\t", LIS2DU12_REG_WHO_AM_I);printCharToBinary(miso[1]);printf("\n");
+}
+
 // LIS2DU12 Initialization Sequence
 void lis2du12_Init_Seq(char mosi2w[], size_t lo2w, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle){
     unsigned int tick = 25;
 
     lis2du12_write_transaction(0x0, LIS2DU12_REG_IF_PU_CTRL, 0x0, mosi2w, lo2w, t, ret, handle, tick);
-    lis2du12_write_transaction(0x0, LIS2DU12_REG_IF_CTRL, 0x0, mosi2w, lo2w, t, ret, handle, tick);
-    lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL1, 0x10, mosi2w, lo2w, t, ret, handle, tick);
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_IF_CTRL, 0x7, mosi2w, lo2w, t, ret, handle, tick);
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL1, 0x17, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL2, 0x0, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL3, 0x0, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL4, 0x40, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL5, 0xB3, mosi2w, lo2w, t, ret, handle, tick);
-    lis2du12_write_transaction(0x0, LIS2DU12_REG_FIFO_CTRL, 0x6, mosi2w, lo2w, t, ret, handle, tick);
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_FIFO_CTRL, 0x0, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_FIFO_WTM, 0x0, mosi2w, lo2w, t, ret, handle, tick);
-    lis2du12_write_transaction(0x0, LIS2DU12_REG_INTERRUPT_CFG, 0x0, mosi2w, lo2w, t, ret, handle, tick);
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_INTERRUPT_CFG, 0x42, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_TAP_THS_X, 0x0, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_TAP_THS_Y, 0x0, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_TAP_THS_Z, 0x0, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_INT_DUR, 0x0, mosi2w, lo2w, t, ret, handle, tick);
-    lis2du12_write_transaction(0x0, LIS2DU12_REG_WAKE_UP_THS, 0x0, mosi2w, lo2w, t, ret, handle, tick);
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_WAKE_UP_THS, 0xC0, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_WAKE_UP_DUR, 0x0, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_FREE_FALL, 0x0, mosi2w, lo2w, t, ret, handle, tick);
     lis2du12_write_transaction(0x0, LIS2DU12_REG_MD1_CFG, 0x0, mosi2w, lo2w, t, ret, handle, tick);
@@ -366,21 +405,21 @@ void lis2du12_Init_Seq(char mosi2w[], size_t lo2w, spi_transaction_t t, esp_err_
 
 // Ratio Calculation
 float calculate_ratio(char range){
-    float ratio = 4096.0f;
+    float ratio = 2048.0f;
 
     // Adjust the ratio based on the range chosen value
     switch (range){
         case 0x0:
-            ratio /= 4.0f;
+            ratio /= 2.0f;
             break;
         case 0x1:
-            ratio /= 8.0f;
+            ratio /= 4.0f;
             break;
         case 0x2:
-            ratio /= 16.0f;
+            ratio /= 8.0f;
             break;
         case 0x3:
-            ratio /= 32.0f;
+            ratio /= 16.0f;
             break;
         default:
             // Handle invalid range value
@@ -392,9 +431,14 @@ float calculate_ratio(char range){
 
 // Acceleration Calculation
 void conversionToG(float ratio, char xyzBuf[], short int XYZ_2c[], float XYZ_g[]){
-    XYZ_2c[0] = ( xyzBuf[1] + (xyzBuf[2] << 8) );
-    XYZ_2c[1] = ( xyzBuf[3] + (xyzBuf[4] << 8) );
-    XYZ_2c[2] = ( xyzBuf[5] + (xyzBuf[6] << 8) );
+    XYZ_2c[0] = ( (xyzBuf[1]) + (xyzBuf[2] << 8) );
+    XYZ_2c[1] = ( (xyzBuf[3]) + (xyzBuf[4] << 8) );
+    XYZ_2c[2] = ( (xyzBuf[5]) + (xyzBuf[6] << 8) );
+
+    XYZ_2c[0] = XYZ_2c[0] >> 4;
+    XYZ_2c[1] = XYZ_2c[1] >> 4;
+    XYZ_2c[2] = XYZ_2c[2] >> 4;
+
     XYZ_g[0] = XYZ_2c[0] / ratio;
     XYZ_g[1] = XYZ_2c[1] / ratio;
     XYZ_g[2] = XYZ_2c[2] / ratio;
