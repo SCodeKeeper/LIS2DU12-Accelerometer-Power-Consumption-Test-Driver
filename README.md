@@ -23,4 +23,6 @@ The analysis may not be decisive if the pre-built power-saving functions of the 
 
 ## Documentation
 
-Summary of analysis is documented and shared in this repository. Please refer to /Documentation.
+Summary of analysis is documented and shared in this repository. Please refer to:
+
+https://gitlab.com/embedded-systems7413845/esp-idf/esp32s2-ev3635b-accelerometer-driver/-/tree/main/Documentation?ref_type=heads
