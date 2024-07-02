@@ -1,5 +1,5 @@
 /*
-    Driver Firmware for LIS2DU12 Accelerometer on ESP32-S2
+    (Incomplete) Driver Firmware for LIS2DU12 Accelerometer on ESP32-S2
     Platform:       ESP-IDF version 5.2.2 (Stable)
     Objective:      Power consumption test, across different operation mode configurations (Total Number of Configurations: 26)
     Autor:          Yassir Abbassi
@@ -52,14 +52,13 @@ void power_consumption_test_presets(char mosi2w[], char mosi[], char miso[], cha
 
 /*========================Register Map========================*/
 // Configuration
-#define LIS2DU12_REG_CTRL1              (0x10)
-#define LIS2DU12_REG_CTRL5              (0x14)
-#define LIS2DU12_REG_WAKE_UP_THS        (0x1C)
 #define LIS2DU12_REG_IF_PU_CTRL	        (0x0C)
 #define LIS2DU12_REG_IF_CTRL            (0x0E)
+#define LIS2DU12_REG_CTRL1              (0x10)
 #define LIS2DU12_REG_CTRL2              (0x11)
 #define LIS2DU12_REG_CTRL3              (0x12)
 #define LIS2DU12_REG_CTRL4              (0x13)
+#define LIS2DU12_REG_CTRL5              (0x14)
 #define LIS2DU12_REG_FIFO_CTRL          (0x15)
 #define LIS2DU12_REG_FIFO_WTM           (0x16)
 #define LIS2DU12_REG_INTERRUPT_CFG      (0x17)
@@ -166,15 +165,14 @@ void app_main(void)
     float XYZ_g[3] = {0};               // XYZ_g:   Decimal conversion of acceleration data (XYZ_g = XYZ_2c / Ratio)
 
     // Utility Variables
-    char range = 0x3;
-    float coords[3] = {0};
-    float angles360[3] = {0};
-
+    float coords[3] = {0};               // Stores Euler angles of the accelerometer axises when no motion is applied
+    float angles360[3] = {0};            // Stores 360 angles of the accelerometer orientation when no motion is applied
+    
     unsigned int tick = 1000;            // tick:        In milliseconds
     size_t period = 10;                  // period:      In seconds
     /*====================================================================================*/
 
-    /*===============================LIS2DU12 Register Configuration===============================*/
+    /*===============================LIS2DU12 Register Initial Configuration===============================*/
     lis2du12_Init_Seq(sendBuf2w, lo2w, t, ret, handle);
     /*=============================================================================================*/
 
@@ -506,10 +504,8 @@ void lis2du12_output_display(float XYZ_g[], float coords[], float angles360[]){
     printf("Acceleration: \t%.2fg\t%.2fg\t%.2fg\n", XYZ_g[0], XYZ_g[1], XYZ_g[2]);
 }
 
-
 // Test Configuration Switcher
 void test_switcher(char ODR_P_MODE[], char Bandwidth[], char RNG_OP[], size_t ODR_count, size_t Bandwidths_count, size_t RNG_count, size_t period, int tick, char mosi2w[], char mosi[], char xyzBuf[], short int XYZ_2c[], float XYZ_g[], float coords[], float angles360[], size_t lo, size_t lxyz, size_t lo2w, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle, size_t *test_nbr){
-    
     // Loop for output display's variables
     size_t count = period * (1000/tick);             // For instance, if tick = 200, then count = 20 * (1000/tick) = 100 readings per seconds
     float ratio;
@@ -520,7 +516,6 @@ void test_switcher(char ODR_P_MODE[], char Bandwidth[], char RNG_OP[], size_t OD
     char Band[7];                       // LIS2DU12_REG_CTRL5
     char RNG[7];                        // LIS2DU12_REG_CTRL5
     /*===========================================================================================================================*/
-
 
     /*======================================================Test Loop======================================================*/
     // Switching to sleep mode is required before the start of test
