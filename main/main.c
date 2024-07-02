@@ -1,7 +1,7 @@
 /*
     Driver Firmware for LIS2DU12 Accelerometer on ESP32-S2
-    Platform:       ESP-IDF version 5.2.1 (Stable)
-    Objective:      Power consumption test, across different operation mode configurations (Total Number of Configurations: ??)
+    Platform:       ESP-IDF version 5.2.2 (Stable)
+    Objective:      Power consumption test, across different operation mode configurations (Total Number of Configurations: 26)
     Autor:          Yassir Abbassi
 */
 
@@ -22,6 +22,8 @@ void lis2du12_read_transaction(char op, char addr, char mosi[], char miso[], siz
 
 void lis2du12_Init_Seq(char mosi2w[], size_t lo2w, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle);
 
+void lis2du12_SLEEP_ON(char SLP_odr, char mosi2w[], size_t lo2w, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle);
+
 void printCharToBinary(char hex);
 
 void lis2du12_REG_Config(char mosi[], char miso[], size_t lo, size_t li, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle);
@@ -37,6 +39,15 @@ void NoMotion_angle_coords(float XYZ_g[], float coords[]);
 void NoMotion_spherical_coords(float coords[], float angles360[]);
 
 void lis2du12_output_display(float XYZ_g[], float coords[], float angles360[]);
+
+void test_switcher(char ODR_P_MODE[], char Bandwidth[], char RNG_OP[], size_t ODR_count, size_t Bandwidths_count, size_t RNG_count,
+                            size_t period, int tick, char mosi2w[], char mosi[], char xyzBuf[], short int XYZ_2c[], float XYZ_g[],
+                            float coords[], float angles360[], size_t lo, size_t lxyz, size_t lo2w, spi_transaction_t t, esp_err_t ret,
+                            spi_device_handle_t handle, size_t *test_nbr);
+
+void power_consumption_test_presets(char mosi2w[], char mosi[], char miso[], char xyzBuf[], short int XYZ_2c[], float XYZ_g[], float coords[],
+                            float angles360[], size_t lo2w, size_t lo, size_t li, size_t lxyz, spi_transaction_t t, esp_err_t ret,
+                            spi_device_handle_t handle, size_t period, unsigned int tick);
 /*===============================================================================================*/
 
 /*========================Register Map========================*/
@@ -116,7 +127,7 @@ void app_main(void)
         .command_bits = 0,
         .address_bits = 0,
         .dummy_bits = 0,
-        .clock_speed_hz = 1000000,          // 1 MHz
+        .clock_speed_hz = 7000000,          // 7 MHz                (Max 10 Mhz)
         .duty_cycle_pos = 128,              // 50% duty cycle
         .mode = 0,
         .spics_io_num = GPIO_CS,
@@ -156,32 +167,21 @@ void app_main(void)
 
     // Utility Variables
     char range = 0x3;
-    float ratio;
     float coords[3] = {0};
     float angles360[3] = {0};
 
     unsigned int tick = 1000;            // tick:        In milliseconds
-    size_t period = 10;                 // period:      In seconds
+    size_t period = 10;                  // period:      In seconds
     /*====================================================================================*/
 
     /*===============================LIS2DU12 Register Configuration===============================*/
     lis2du12_Init_Seq(sendBuf2w, lo2w, t, ret, handle);
-    //lis2du12_REG_Config(sendBuf, recvBuf, lo, li, t, ret, handle);
-
-    //lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL5, 0x0, sendBuf2w, lo2w, t, ret, handle, tick);
     /*=============================================================================================*/
 
-    /*===========================Accelerometer Readings Loop===========================*/
-    ratio = calculate_ratio(range);
-
-    while (1)
-    {
-        lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_X_L, sendBuf, xyzBuf, lo, lxyz, t, ret, handle, tick);
-        conversionToG(ratio, xyzBuf,XYZ_2c, XYZ_g);
-        printf("Acceleration: \t%.2fg\t%.2fg\t%.2fg\n", XYZ_g[0], XYZ_g[1], XYZ_g[2]);
-    }
-    
-    /*=================================================================================*/
+    /*=======================================Power Consumption Test Presets Selector=======================================*/
+    power_consumption_test_presets(sendBuf2w, sendBuf, recvBuf, xyzBuf, XYZ_2c, XYZ_g, coords, angles360, lo2w, lo, li, lxyz,
+                                    t, ret, handle, period, tick);
+    /*=====================================================================================================================*/
 
     // END Condition Reached
     ret = spi_bus_remove_device(handle);
@@ -403,6 +403,19 @@ void lis2du12_Init_Seq(char mosi2w[], size_t lo2w, spi_transaction_t t, esp_err_
     lis2du12_write_transaction(0x0, LIS2DU12_REG_MD2_CFG, 0x0, mosi2w, lo2w, t, ret, handle, tick);
 }
 
+// LIS2DU12 Inactivity/Activity Function Enable
+void lis2du12_SLEEP_ON(char SLP_odr, char mosi2w[], size_t lo2w, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle){
+    if (SLP_odr == 0x40 || SLP_odr == 0x80 || SLP_odr == 0xC0)
+    {
+        lis2du12_write_transaction(0x0, LIS2DU12_REG_WAKE_UP_THS, SLP_odr, mosi2w, lo2w, t, ret, handle, 25);
+    }else
+    {
+        printf("Selected Sleep ODR command is not valid\n");
+    }
+    
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_WAKE_UP_THS, 0x40, mosi2w, lo2w, t, ret, handle, 25);
+}
+
 // Ratio Calculation
 float calculate_ratio(char range){
     float ratio = 2048.0f;
@@ -491,4 +504,207 @@ void lis2du12_output_display(float XYZ_g[], float coords[], float angles360[]){
     
     // Acceleration
     printf("Acceleration: \t%.2fg\t%.2fg\t%.2fg\n", XYZ_g[0], XYZ_g[1], XYZ_g[2]);
+}
+
+
+// Test Configuration Switcher
+void test_switcher(char ODR_P_MODE[], char Bandwidth[], char RNG_OP[], size_t ODR_count, size_t Bandwidths_count, size_t RNG_count, size_t period, int tick, char mosi2w[], char mosi[], char xyzBuf[], short int XYZ_2c[], float XYZ_g[], float coords[], float angles360[], size_t lo, size_t lxyz, size_t lo2w, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle, size_t *test_nbr){
+    
+    // Loop for output display's variables
+    size_t count = period * (1000/tick);             // For instance, if tick = 200, then count = 20 * (1000/tick) = 100 readings per seconds
+    float ratio;
+
+    /*=========================================String Indicator for Selected Test Preset=========================================*/
+    char ODR[8];                        // LIS2DU12_REG_CTRL5
+    char Power_Mode[16];                // LIS2DU12_REG_CTRL5
+    char Band[7];                       // LIS2DU12_REG_CTRL5
+    char RNG[7];                        // LIS2DU12_REG_CTRL5
+    /*===========================================================================================================================*/
+
+
+    /*======================================================Test Loop======================================================*/
+    // Switching to sleep mode is required before the start of test
+    lis2du12_write_transaction(0x40, LIS2DU12_REG_CTRL5, 0x0, mosi2w, lo2w, t, ret, handle, 25);
+
+    // Loop over ODR and Power Modes
+    for (size_t i = 0; i < ODR_count; i++)
+    {
+        switch (ODR_P_MODE[i]){
+        case 0x10:
+            strcpy(ODR, "1.6 Hz");
+            strcpy(Power_Mode, "Ultra-Low Power");
+            break;
+        
+        case 0x20:
+            strcpy(ODR, "3 Hz");
+            strcpy(Power_Mode, "Ultra-Low Power");
+            break;
+
+        case 0x30:
+            strcpy(ODR, "6 Hz");
+            strcpy(Power_Mode, "Ultra-Low Power");
+            break;
+        
+        case 0x40:
+            strcpy(ODR, "6 Hz");
+            strcpy(Power_Mode, "Normal Mode");
+            break;
+        
+        case 0x50:
+            strcpy(ODR, "12.5 Hz");
+            strcpy(Power_Mode, "Normal Mode");
+            break;
+
+        case 0x60:
+            strcpy(ODR, "25 Hz");
+            strcpy(Power_Mode, "Normal Mode");
+            break;
+
+        case 0x70:
+            strcpy(ODR, "50 Hz");
+            strcpy(Power_Mode, "Normal Mode");
+            break;
+
+        case 0x80:
+            strcpy(ODR, "100 Hz");
+            strcpy(Power_Mode, "Normal Mode");
+            break;
+
+        case 0x90:
+            strcpy(ODR, "200 Hz");
+            strcpy(Power_Mode, "Normal Mode");
+            break;
+        
+        case 0xA:
+            strcpy(ODR, "400 Hz");
+            strcpy(Power_Mode, "Normal Mode");
+            break;
+
+        case 0xB:
+            strcpy(ODR, "800 Hz");
+            strcpy(Power_Mode, "Normal Mode");
+            break;
+        
+
+        default:
+            strcpy(ODR, "ERR");
+            strcpy(Power_Mode, "ERR");
+            break;
+        }
+
+        // Loop over bandwidths
+        for (size_t j = 0; j < Bandwidths_count; j++)
+        {
+            switch (Bandwidth[j]){
+            case 0x0:
+                strcpy(Band, "ODR/2");
+                break;
+
+            case 0x4:
+                strcpy(Band, "ODR/4");
+                break;
+
+            case 0x8:
+                strcpy(Band, "ODR/8");
+                break;
+
+            case 0xC:
+                strcpy(Band, "ODR/16");
+                break;
+                
+            default:
+                strcpy(Band, "ERR");
+                break;
+            }
+
+            // Loop over ranges
+            for (size_t u = 0; u < RNG_count; u++)
+            {
+                ratio = calculate_ratio(RNG_OP[u]);
+
+                switch (RNG_OP[u]){
+                case 0x0:
+                    strcpy(RNG, "+-2 G");
+                    break;
+
+                case 0x1:
+                    strcpy(RNG, "+-4 G");
+                    break;
+
+                case 0x2:
+                    strcpy(RNG, "+-8 G");
+                    break;
+
+                case 0x3:
+                    strcpy(RNG, "+-16 G");
+                    break;
+                    
+                default:
+                    strcpy(RNG, "ERR");
+                    break;
+                }
+                
+                // Writing operation for setting operational mode. THIS ALWAYS SHOULD BE THE LAST TRANSACTION
+                lis2du12_write_transaction(0x40, LIS2DU12_REG_CTRL5, ODR_P_MODE[i] + Bandwidth[j] + RNG_OP[u], mosi2w, lo2w, t, ret, handle, 25);
+
+                    // Reading Loop
+                    printf("\n\n\tTest Configs %zu: %s | %s | %s | 12-bit | %s\n", *test_nbr, ODR, Power_Mode, Band, RNG); (*test_nbr)++;
+
+                    for (size_t x = 0; x < count; x++)
+                    {
+                        lis2du12_read_transaction(0xC0, LIS2DU12_REG_OUT_X_H, mosi, xyzBuf, lo, lxyz, t, ret, handle, tick);
+                        conversionToG(ratio, xyzBuf, XYZ_2c, XYZ_g);
+                        //mc3635_output_display(XYZ_g, coords, angles360);            // Optional
+                    }
+
+                    // Recommended!! Switching to sleep mode after every test configuration
+                    lis2du12_write_transaction(0x40, LIS2DU12_REG_CTRL5, 0x0, mosi2w, lo2w, t, ret, handle, 25);
+                    /*=====================================================================================================================*/
+            }
+        }
+    }
+}
+
+// Power Modes Test
+void power_consumption_test_presets(char mosi2w[], char mosi[], char miso[], char xyzBuf[], short int XYZ_2c[], float XYZ_g[], float coords[], float angles360[], size_t lo2w, size_t lo, size_t li, size_t lxyz, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle, size_t period, unsigned int tick){
+
+    /*======================================================Preset Test Variables Array======================================================*/
+    // Inactivity/Activity ODRs per Power Modes & Ranges                // SNF ODR for ULP, LP, and P power modes respectively
+    char ODR_Inactivity[8] = {0x40, 0x80, 0xC0};                        // {6, 3, 1.6}                                              (Hz)
+    char RNG_SNF[1] = {0x3};                                            // Ranges for SNF: {+- 16}                                  (G)
+
+    // Ulralow Power and Normal Modes ODRs per Ranges and bandwidths
+    char ODR_WAK_MODE[12] = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA, 0xB};
+    /*Power Modes:           ULP   ULP   ULP   NM    NM    NM    NM    NM    NM    NM   NM      ULP: Ultralow-Power     NM: Normal Mode */
+    /*ODR (Hz):          -   1.6    3     6    6     12.5  25    50    100   200   400  800                                             */
+
+    char RNG_WAK[2] = {0x0, 0x3};                                           // Ranges for C/SWake: {+-2, +-16}                          (G)
+    char Bandwidth[4] = {0x0};                                              // Bandwidths: {ODR/2}                                      (Hz)
+    /*=======================================================================================================================================*/
+    
+    // Analysis Time Measurment
+    TickType_t start_tick = xTaskGetTickCount();                        // Get start tick counts
+
+    // Sleep
+    lis2du12_write_transaction(0x40, LIS2DU12_REG_CTRL5, 0x0, mosi2w, lo2w, t, ret, handle, 25);
+    printf("\n\n\tTest Configs 1: Sleep | No Configuration\n");
+    for (size_t i = 0; i < 10; i++)
+    {
+        // If tick = 200, then i_max = 20 * (1000/tick) = 100
+        vTaskDelay(pdMS_TO_TICKS(tick));
+    }
+    size_t test_nbr = 2;                                                // Initialize number of tests
+
+    // Wake-up Modes
+    test_switcher(ODR_WAK_MODE, Bandwidth, RNG_WAK, sizeof(ODR_WAK_MODE), sizeof(Bandwidth), sizeof(RNG_WAK), period, tick, mosi2w, mosi, xyzBuf, XYZ_2c, XYZ_g, coords, angles360, lo, lxyz, lo2w, t, ret, handle, &test_nbr);
+
+    // Print Total Analysis Time
+    TickType_t end_tick = xTaskGetTickCount();                          // Get end tick count
+    TickType_t elapsed_ticks = end_tick - start_tick;                   // Calculate elapsed ticks
+    uint32_t elapsed_time_ms = elapsed_ticks * portTICK_PERIOD_MS;      // Convert ticks to milliseconds
+    
+    int minutes = elapsed_time_ms / (60 * 1000);                        // Extract minutes
+    int seconds = (elapsed_time_ms % (60 * 1000)) / 1000;               // Extract seconds
+    int milliseconds = elapsed_time_ms % 1000;                          // Extract milliseconds
+    printf("\n\n\t===== Elapsed time: %d mins, %d secs, %d msecs =====\n\n", minutes, seconds, milliseconds);
 }
