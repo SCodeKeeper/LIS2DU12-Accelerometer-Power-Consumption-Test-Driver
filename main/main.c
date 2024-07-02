@@ -167,8 +167,8 @@ void app_main(void)
     // Utility Variables
     float coords[3] = {0};               // Stores Euler angles of the accelerometer axises when no motion is applied
     float angles360[3] = {0};            // Stores 360 angles of the accelerometer orientation when no motion is applied
-    
-    unsigned int tick = 1000;            // tick:        In milliseconds
+
+    unsigned int tick = 100;             // tick:        In milliseconds
     size_t period = 10;                  // period:      In seconds
     /*====================================================================================*/
 
@@ -519,7 +519,7 @@ void test_switcher(char ODR_P_MODE[], char Bandwidth[], char RNG_OP[], size_t OD
 
     /*======================================================Test Loop======================================================*/
     // Switching to sleep mode is required before the start of test
-    lis2du12_write_transaction(0x40, LIS2DU12_REG_CTRL5, 0x0, mosi2w, lo2w, t, ret, handle, 25);
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL5, 0x0, mosi2w, lo2w, t, ret, handle, 25);
 
     // Loop over ODR and Power Modes
     for (size_t i = 0; i < ODR_count; i++)
@@ -640,20 +640,20 @@ void test_switcher(char ODR_P_MODE[], char Bandwidth[], char RNG_OP[], size_t OD
                 }
                 
                 // Writing operation for setting operational mode. THIS ALWAYS SHOULD BE THE LAST TRANSACTION
-                lis2du12_write_transaction(0x40, LIS2DU12_REG_CTRL5, ODR_P_MODE[i] + Bandwidth[j] + RNG_OP[u], mosi2w, lo2w, t, ret, handle, 25);
+                lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL5, ODR_P_MODE[i] + Bandwidth[j] + RNG_OP[u], mosi2w, lo2w, t, ret, handle, 25);
 
-                    // Reading Loop
-                    printf("\n\n\tTest Configs %zu: %s | %s | %s | 12-bit | %s\n", *test_nbr, ODR, Power_Mode, Band, RNG); (*test_nbr)++;
+                // Reading Loop
+                printf("\n\n\tTest Configs %zu: %s | %s | %s | 12-bit | %s\n", *test_nbr, ODR, Power_Mode, Band, RNG); (*test_nbr)++;
 
                     for (size_t x = 0; x < count; x++)
                     {
-                        lis2du12_read_transaction(0xC0, LIS2DU12_REG_OUT_X_H, mosi, xyzBuf, lo, lxyz, t, ret, handle, tick);
+                        lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_X_H, mosi, xyzBuf, lo, lxyz, t, ret, handle, tick);
                         conversionToG(ratio, xyzBuf, XYZ_2c, XYZ_g);
-                        //mc3635_output_display(XYZ_g, coords, angles360);            // Optional
+                        lis2du12_output_display(XYZ_g, coords, angles360);            // Optional
                     }
 
                     // Recommended!! Switching to sleep mode after every test configuration
-                    lis2du12_write_transaction(0x40, LIS2DU12_REG_CTRL5, 0x0, mosi2w, lo2w, t, ret, handle, 25);
+                    lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL5, 0x0, mosi2w, lo2w, t, ret, handle, 25);
                     /*=====================================================================================================================*/
             }
         }
@@ -665,16 +665,16 @@ void power_consumption_test_presets(char mosi2w[], char mosi[], char miso[], cha
 
     /*======================================================Preset Test Variables Array======================================================*/
     // Inactivity/Activity ODRs per Power Modes & Ranges                // SNF ODR for ULP, LP, and P power modes respectively
-    char ODR_Inactivity[8] = {0x40, 0x80, 0xC0};                        // {6, 3, 1.6}                                              (Hz)
-    char RNG_SNF[1] = {0x3};                                            // Ranges for SNF: {+- 16}                                  (G)
+    //char ODR_Inactivity[8] = {0x40, 0x80, 0xC0};                        // {6, 3, 1.6}                                              (Hz)
+    //char RNG_SNF[1] = {0x3};                                            // Ranges for SNF: {+- 16}                                  (G)
 
     // Ulralow Power and Normal Modes ODRs per Ranges and bandwidths
-    char ODR_WAK_MODE[12] = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA, 0xB};
+    char ODR_WAK_MODE[11] = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA, 0xB};
     /*Power Modes:           ULP   ULP   ULP   NM    NM    NM    NM    NM    NM    NM   NM      ULP: Ultralow-Power     NM: Normal Mode */
     /*ODR (Hz):          -   1.6    3     6    6     12.5  25    50    100   200   400  800                                             */
 
     char RNG_WAK[2] = {0x0, 0x3};                                           // Ranges for C/SWake: {+-2, +-16}                          (G)
-    char Bandwidth[4] = {0x0};                                              // Bandwidths: {ODR/2}                                      (Hz)
+    char Bandwidth[1] = {0x0};                                              // Bandwidths: {ODR/2}                                      (Hz)
     /*=======================================================================================================================================*/
     
     // Analysis Time Measurment
