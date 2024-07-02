@@ -403,15 +403,18 @@ void lis2du12_Init_Seq(char mosi2w[], size_t lo2w, spi_transaction_t t, esp_err_
 
 // LIS2DU12 Inactivity/Activity Function Enable
 void lis2du12_SLEEP_ON(char SLP_odr, char mosi2w[], size_t lo2w, spi_transaction_t t, esp_err_t ret, spi_device_handle_t handle){
-    if (SLP_odr == 0x40 || SLP_odr == 0x80 || SLP_odr == 0xC0)
+    if (SLP_odr == 0x0 || SLP_odr == 0x40 || SLP_odr == 0x80 || SLP_odr == 0xC0)
     {
-        lis2du12_write_transaction(0x0, LIS2DU12_REG_WAKE_UP_THS, SLP_odr, mosi2w, lo2w, t, ret, handle, 25);
+
+        lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL4, SLP_odr, mosi2w, lo2w, t, ret, handle, 25);
     }else
     {
         printf("Selected Sleep ODR command is not valid\n");
+        return;
     }
-    
-    lis2du12_write_transaction(0x0, LIS2DU12_REG_WAKE_UP_THS, 0x40, mosi2w, lo2w, t, ret, handle, 25);
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_CTRL1, 0x7, mosi2w, lo2w, t, ret, handle, 25);
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_WAKE_UP_THS, 0x7F, mosi2w, lo2w, t, ret, handle, 25);
+    lis2du12_write_transaction(0x0, LIS2DU12_REG_WAKE_UP_DUR, 0x6F, mosi2w, lo2w, t, ret, handle, 25);
 }
 
 // Ratio Calculation
@@ -570,12 +573,12 @@ void test_switcher(char ODR_P_MODE[], char Bandwidth[], char RNG_OP[], size_t OD
             strcpy(Power_Mode, "Normal Mode");
             break;
         
-        case 0xA:
+        case 0xA0:
             strcpy(ODR, "400 Hz");
             strcpy(Power_Mode, "Normal Mode");
             break;
 
-        case 0xB:
+        case 0xB0:
             strcpy(ODR, "800 Hz");
             strcpy(Power_Mode, "Normal Mode");
             break;
@@ -647,9 +650,9 @@ void test_switcher(char ODR_P_MODE[], char Bandwidth[], char RNG_OP[], size_t OD
 
                     for (size_t x = 0; x < count; x++)
                     {
-                        lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_X_H, mosi, xyzBuf, lo, lxyz, t, ret, handle, tick);
+                        lis2du12_read_transaction(0x80, LIS2DU12_REG_OUT_X_L, mosi, xyzBuf, lo, lxyz, t, ret, handle, tick);
                         conversionToG(ratio, xyzBuf, XYZ_2c, XYZ_g);
-                        lis2du12_output_display(XYZ_g, coords, angles360);            // Optional
+                        //lis2du12_output_display(XYZ_g, coords, angles360);            // Optional
                     }
 
                     // Recommended!! Switching to sleep mode after every test configuration
@@ -669,7 +672,7 @@ void power_consumption_test_presets(char mosi2w[], char mosi[], char miso[], cha
     //char RNG_SNF[1] = {0x3};                                            // Ranges for SNF: {+- 16}                                  (G)
 
     // Ulralow Power and Normal Modes ODRs per Ranges and bandwidths
-    char ODR_WAK_MODE[11] = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA, 0xB};
+    char ODR_WAK_MODE[11] = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0};
     /*Power Modes:           ULP   ULP   ULP   NM    NM    NM    NM    NM    NM    NM   NM      ULP: Ultralow-Power     NM: Normal Mode */
     /*ODR (Hz):          -   1.6    3     6    6     12.5  25    50    100   200   400  800                                             */
 
