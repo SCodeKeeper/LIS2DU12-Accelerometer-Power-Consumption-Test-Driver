@@ -4,7 +4,7 @@
 
 This project aims to perform a comprehensive power consumption analysis of the EV3635B and LIS2DU12 accelerometers under stress conditions using the ESP-IDF framework. By running both accelerometers in continuous mode with 12-bit resolution and carefully selected matching configurations, we seek to gather essential data for a Modular Parametric Power Saving Design (MPPS). This analysis will help determine which accelerometer offers better power efficiency, providing critical insights for 68.75% to 100% of scenarios.
 
-(Link to the EV3635B Power Consumption test project: https://gitlab.com/embedded-systems7413845/esp-idf/esp32s2-ev3635b-accelerometer-driver)
+(Link to the EV3635B power consumption test project: https://gitlab.com/embedded-systems7413845/esp-idf/esp32s2-ev3635b-accelerometer-driver)
 
 ## Objectives
 
