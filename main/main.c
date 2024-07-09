@@ -169,7 +169,7 @@ void app_main(void)
     float angles360[3] = {0};            // Stores 360 angles of the accelerometer orientation when no motion is applied
 
     unsigned int tick = 100;             // tick:        In milliseconds
-    size_t period = 10;                  // period:      In seconds
+    size_t period = 20;                  // period:      In seconds
     /*====================================================================================*/
 
     /*===============================LIS2DU12 Register Initial Configuration===============================*/
@@ -682,11 +682,12 @@ void power_consumption_test_presets(char mosi2w[], char mosi[], char miso[], cha
     
     // Analysis Time Measurment
     TickType_t start_tick = xTaskGetTickCount();                        // Get start tick counts
+    size_t count = period * (1000/tick);
 
     // Sleep
     lis2du12_write_transaction(0x40, LIS2DU12_REG_CTRL5, 0x0, mosi2w, lo2w, t, ret, handle, 25);
     printf("\n\n\tTest Configs 1: Sleep | No Configuration\n");
-    for (size_t i = 0; i < 10; i++)
+    for (size_t i = 0; i < count; i++)
     {
         // If tick = 200, then i_max = 20 * (1000/tick) = 100
         vTaskDelay(pdMS_TO_TICKS(tick));
